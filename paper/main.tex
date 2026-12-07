@@ -1,0 +1,488 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+
+\definecolor{navyhdr}{RGB}{11,27,63}
+\definecolor{voltblue}{RGB}{59,107,255}
+\definecolor{violetacc}{RGB}{138,76,232}
+\definecolor{bearred}{RGB}{209,86,107}
+\definecolor{bullgreen}{RGB}{47,168,110}
+
+\begin{document}
+
+\title{Do Negative Market Shocks Increase Stock Market Volatility More Than Positive Shocks? Asymmetric Volatility and Shock Memory in the Indian Equity Market}
+
+\author{\IEEEauthorblockN{Rishika Bhatt\IEEEauthorrefmark{1}, Yuvraj Neema\IEEEauthorrefmark{2}, Yuvraj Billa Chandrashekhar\IEEEauthorrefmark{3}}
+\IEEEauthorblockA{Group 9, Institute of Management, Nirma University, Ahmedabad, Gujarat, India\\
+Roll Numbers: \IEEEauthorrefmark{1}22BCM051, \IEEEauthorrefmark{2}25IBM181, \IEEEauthorrefmark{3}25MBA559\\
+Email: \IEEEauthorrefmark{1}22bcm051@nirmauni.ac.in\\
+\textbf{Course Faculty / Supervisor:} Prof.\ M.\ Mallikarjun \quad (\textit{Final Report Submission: December 8, 2026})}}
+
+\maketitle
+
+\begin{abstract}
+Financial return volatility varies substantially over time, yet standard symmetric variance models implicitly assume that positive and negative market shocks of equal magnitude exert identical effects on future risk. This study investigates two core empirical questions for the Indian equity market using 2,725 daily logarithmic returns of the NSE Nifty 50 index from January 1, 2015 through December 31, 2025: (i) whether negative standardised innovations raise subsequent conditional volatility more strongly than positive innovations of equal size ($H_0:\gamma=0$ vs.\ $H_1:\gamma<0$), and (ii) whether market shocks exhibit persistent or long-range memory. Estimating symmetric GARCH(1,1) and asymmetric EGARCH(1,1) specifications under both Gaussian and Student-$t$ innovations with Bollerslev--Wooldridge robust standard errors, we reject $H_0$ decisively in favour of $H_1$: the full-sample EGARCH asymmetry parameter is $\gamma = -0.0975$ ($t = -4.87$, two-sided $p = 1.13\times 10^{-6}$) under normal errors and $\gamma = -0.1047$ ($t = -6.65$, $p = 2.93\times 10^{-11}$) under Student-$t$ errors, remaining negative and significant across Pre-COVID (2015--2019), COVID (2020), and Post-COVID (2021--2025) regimes. On the memory dimension, conditional variance exhibits high persistence ($\alpha+\beta = 0.9757$ in GARCH, half-life $28.2$ trading days; $\beta = 0.9663$ in EGARCH, half-life $20.2$ days), while model-free diagnostics reveal genuine long-range dependence in volatility proxies: absolute returns $|r_t|$ display significant autocorrelation across 55 of 60 lags, a Rescaled Range (R/S) Hurst exponent of $H = 0.811$, Lo's modified R/S statistic $V_{10} = 2.534$ ($p < 0.01$), and a Geweke--Porter-Hudak (GPH) fractional integration order $d = 0.320$ ($p = 3.20\times 10^{-4}$). Furthermore, asymmetry amplifies shock duration: under normal EGARCH(1,1), a $-2\sigma$ shock elevates next-day variance by $+48.8\%$ and keeps variance more than $+5\%$ above steady state for $62$ trading days, compared with $+0.75\%$ and $0$ days for an equal $+2\sigma$ shock. Expanding-window out-of-sample forecasts (2023--2025) nevertheless show no statistically significant QLIKE difference between GARCH and EGARCH via Diebold--Mariano tests, underscoring the distinction between in-sample structural asymmetry and short-horizon forecast dominance.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Asymmetric Volatility, Leverage Effect, Shock Memory, Volatility Persistence, GARCH(1,1), EGARCH(1,1), Long Memory, Hurst Exponent, Lo's Modified R/S, GPH Fractional Integration, Nifty 50.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Equity market volatility is neither constant across time nor indifferent to the direction of price movements. During market sell-offs, perceived risk frequently surges abruptly and subsides slowly over subsequent weeks or months, whereas rallies of comparable percentage magnitude often leave conditional variance comparatively subdued. Understanding both the \emph{directional asymmetry} of volatility responses and the \emph{temporal memory} of return shocks is central to asset pricing, Value-at-Risk (VaR) capital allocation, derivatives pricing, and institutional risk management in emerging markets.
+
+In India, the National Stock Exchange (NSE) Nifty 50 index serves as the primary barometer of large-cap equity performance. While symmetric generalized autoregressive conditional heteroskedasticity (GARCH) models capture volatility clustering by reacting to squared past innovations, squaring eliminates the sign of the shock and forces positive and negative news of identical size to generate identical next-day variance forecasts. Exponential GARCH (EGARCH), by contrast, introduces a signed innovation term that allows empirical data to reveal whether bad news raises future conditional variance more than good news without imposing non-negativity restrictions.
+
+Simultaneously, an equally fundamental econometric question arises: \emph{do volatility shocks have memory, and how long does a shock endure?} Even when daily index returns exhibit negligible serial correlation (consistent with weak-form market efficiency), volatility proxies such as absolute returns $|r_t|$ and squared demeaned returns $\varepsilon_t^2$ frequently remain autocorrelated over dozens of trading days. Distinguishing between (a) short-memory exponential decay ($\phi^h$ in GARCH/EGARCH), (b) long-range hyperbolic dependence ($0 < d < 0.5$, Hurst $H > 0.5$), and (c) \emph{asymmetric memory duration}—where a negative shock lingers above risk thresholds far longer than a positive shock simply because its initial log-variance jump is larger—provides a complete characterization of market risk dynamics.
+
+\subsection{Research Gaps}
+Existing empirical studies of Indian equity volatility often leave three gaps when evaluated jointly:
+\begin{enumerate}
+\item Many textbook applications assume the leverage effect qualitatively or rely solely on information criteria (AIC/BIC) rather than testing the directional asymmetry parameter $\gamma$ explicitly with robust standard errors and heavy-tailed error distributions.
+\item Empirical shock-memory tests (long-lag ACF decay, Lo's modified R/S statistic, and GPH fractional integration $d$) are rarely integrated alongside asymmetric EGARCH impulse-duration metrics to examine whether negative shocks possess longer \emph{effective memory} above operational risk thresholds.
+\item In-sample structural asymmetry is frequently conflated with out-of-sample variance forecasting superiority without formal rolling/expanding-window validation using noise-robust loss functions such as QLIKE.
+\end{enumerate}
+
+\subsection{Research Questions, Hypotheses, and Objectives}
+Guided by the project proposal for Group 9, this paper addresses three core research questions:
+\begin{enumerate}
+\item Do daily Nifty 50 returns exhibit time-varying conditional variance and persistent or long-range volatility memory?
+\item Do negative standardised market shocks increase subsequent conditional volatility more than positive shocks of comparable magnitude?
+\item Are the asymmetry and shock-memory findings robust across pre-COVID (2015--2019), COVID-19 (2020), and post-COVID (2021--2025) regimes, Student-$t$ innovations, and out-of-sample forecast tests?
+\end{enumerate}
+
+The formal hypothesis test on EGARCH directional asymmetry is stated without assuming the sign in advance:
+\begin{equation}
+H_0: \gamma = 0 \quad \text{(symmetric response)}, \qquad H_1: \gamma < 0 \quad \text{(negative shocks matter more)}.
+\end{equation}
+To answer these questions rigorously, this study: (1) constructs a clean, quality-audited daily Nifty 50 dataset (2015--2025) while isolating 2026 observations; (2) tests stationarity and ARCH clustering; (3) estimates GARCH(1,1) and EGARCH(1,1) models under Normal and Student-$t$ errors with Bollerslev--Wooldridge robust covariance; (4) quantifies both model-implied shock memory (half-life, $90\%/95\%/99\%$ decay horizons, and asymmetric duration) and model-free long memory (60-lag ACF, R/S Hurst $H$, Lo's $V_q$, and GPH $d$); and (5) evaluates expanding-window out-of-sample forecasts (2023--2025) alongside an interactive 3D research laboratory (\textit{Volatility Lab}).
+
+\section{Literature Review}
+Time-varying conditional variance modeling began with Engle \cite{engle1982}, who introduced the Autoregressive Conditional Heteroskedasticity (ARCH) process to capture volatility clustering—the empirical regularity that large return magnitudes tend to follow large return magnitudes. Bollerslev \cite{bollerslev1986} generalized ARCH into GARCH($p,q$) by including lagged conditional variances, enabling parsimonious representation of persistent volatility using only one shock lag and one variance lag in GARCH(1,1). Despite its empirical success, GARCH(1,1) specifies conditional variance as a function of $\varepsilon_{t-1}^2$, rendering the news impact curve strictly symmetric around zero.
+
+Two economic mechanisms motivate asymmetric volatility responses. First, Black \cite{black1976} and Christie \cite{christie1982} proposed the \emph{leverage effect}: when a negative return lowers equity market capitalization relative to fixed corporate debt, financial leverage rises, increasing equity return volatility. Second, the \emph{volatility feedback} hypothesis \cite{campbell1992,french1987} posits that an anticipated increase in persistent volatility raises required expected returns, inducing an immediate stock price decline that coincides with elevated subsequent turbulence. To capture such asymmetries econometrically without imposing parameter positivity constraints, Nelson \cite{nelson1991} formulated the Exponential GARCH (EGARCH) model in log-variance form, incorporating a signed standardised innovation term alongside an absolute-magnitude term. In the Indian market, Karmakar \cite{karmakar2007} documented significant asymmetric volatility and risk--return linkages on NSE indices using EGARCH-family models, finding that negative shocks amplify conditional variance substantially more than positive shocks.
+
+In parallel, a rich literature examines \emph{volatility memory}. Ding, Granger, and Engle \cite{ding1993} demonstrated that absolute equity returns $|r_t|$ exhibit strong, slowly decaying autocorrelations over very long lags—far exceeding the decay implied by return autocorrelation itself. Whereas standard GARCH(1,1) imposes exponential geometric decay at rate $(\alpha+\beta)^h$ (or borders on IGARCH when $\alpha+\beta \approx 1$), hyperbolic autocorrelation decay characterizes fractionally integrated long-memory processes such as FIGARCH \cite{baillie1996}. Testing long memory non-parametrically requires guarding against short-range autocorrelation bias: while classical Rescaled Range (R/S) analysis \cite{hurst1951} estimates the Hurst exponent $H$, Lo \cite{lo1991} showed that classical R/S can over-reject short memory in the presence of short-lag dependence and introduced the modified R/S statistic $V_q$ normalized by a Bartlett HAC long-run variance estimator. In the frequency domain, Geweke and Porter-Hudak (GPH) \cite{geweke1983} proposed a log-periodogram regression estimator for the fractional differencing parameter $d$, where $0 < d < 0.5$ signifies covariance-stationary long memory. Finally, evaluating whether asymmetric volatility translates into superior out-of-sample variance forecasts requires loss functions robust to noisy volatility proxies; Patton \cite{patton2011} proved that QLIKE belongs to the class of robust losses alongside MSE, and Diebold and Mariano \cite{diebold1995} provided asymptotic tests for equal predictive accuracy.
+
+\section{Methodology}
+
+\subsection{A Plain-Language Guide to the Main Terms}
+The econometric specifications below use standard time-series notation. Readers can use the following quick reference:
+\begin{itemize}
+\item \textbf{Closing Price ($P_t$):} The official closing level of the Nifty 50 index on trading day $t$.
+\item \textbf{Daily Log Return ($r_t$):} The continuously compounded percentage return from day $t-1$ to $t$; e.g., $r_t = -2.0$ indicates roughly a $2\%$ daily decline.
+\item \textbf{Conditional Volatility ($\sigma_t$):} The model-estimated daily standard deviation (in $\%$) conditional on information available through day $t-1$.
+\item \textbf{Standardised Innovation ($z_t$):} Today's surprise return divided by today's predicted volatility ($z_t = \varepsilon_t / \sigma_t$). A value of $z_t = -2$ denotes a negative shock of two standard deviations relative to prevailing conditions.
+\item \textbf{Asymmetry Parameter ($\gamma$):} The coefficient in EGARCH multiplying $z_{t-1}$. Under our sign convention, $\gamma < 0$ implies that negative shocks raise next-day volatility more than equal-sized positive shocks.
+\item \textbf{Persistence ($\phi$) \& Half-Life ($h_{0.5}$):} Persistence measures how much of yesterday's variance shock carries over to today ($\alpha+\beta$ in GARCH; $\beta$ in EGARCH). The half-life is the number of trading days required for $50\%$ of an initial shock to fade.
+\item \textbf{Long Memory ($d$ and $H$):} Unlike short-memory exponential decay, long memory implies shocks decay hyperbolically across months, indicated by Hurst $H > 0.5$, Lo's $V_q > 1.747$, and GPH $0 < d < 0.5$.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=0.38cm,
+  box/.style={draw=navyhdr, rounded corners=3pt, fill=voltblue!7, text width=7.9cm, align=left, font=\scriptsize, inner sep=5pt, line width=0.7pt},
+  hdr/.style={fill=navyhdr, text=white, font=\scriptsize\bfseries, rounded corners=2pt, inner sep=3pt, minimum width=7.9cm, align=center},
+  arr/.style={-{Stealth[scale=1.0]}, thick, navyhdr}
+]
+\node[hdr] (h1) {STAGE 1: DATA AUDIT \& PRELIMINARY DIAGNOSTICS};
+\node[box, below=0.06cm of h1] (b1) {
+  $\bullet$ Source: NSE Nifty 50 daily OHLCV (2,931 rows; 2,726 prices in 2015--2025; 205 rows in 2026 excluded)\\
+  $\bullet$ Log returns $r_t = 100\ln(P_t/P_{t-1})$ ($n=2,725$); quality flags retained, never deleted\\
+  $\bullet$ Stationarity (ADF) \& Volatility Clustering (Engle ARCH-LM, ACF/PACF)
+};
+
+\node[hdr, below=0.32cm of b1] (h2) {STAGE 2: SYMMETRIC, ASYMMETRIC \& MEMORY MODELS};
+\node[box, below=0.06cm of h2] (b2) {
+  $\bullet$ Benchmark GARCH(1,1) vs.\ Asymmetric EGARCH(1,1) (Normal \& Student-$t$; BW Robust SE)\\
+  $\bullet$ Shock Memory: Half-life, 90--99\% decay, Asymmetric $\pm k\sigma$ duration, Rolling $\beta_t$\\
+  $\bullet$ Non-parametric Long Memory: 60-lag ACF, R/S Hurst $H$, Lo's $V_q$, GPH fractional $d$
+};
+
+\node[hdr, below=0.32cm of b2] (h3) {STAGE 3: ROBUSTNESS, FORECASTING \& 3D LAB};
+\node[box, below=0.06cm of h3] (b3) {
+  $\bullet$ Sub-periods: Pre-COVID (2015--19), COVID (2020), Post-COVID (2021--25) + Wald $z$-tests\\
+  $\bullet$ Expanding-window OOS forecasts (2023--25, 21-day refit): QLIKE, MSE, Diebold--Mariano\\
+  $\bullet$ Interactive 3D Research Platform (\textit{Volatility Lab}) \& 17-sheet Excel audit workbook
+};
+
+\draw[arr] (b1.south) -- (h2.north);
+\draw[arr] (b2.south) -- (h3.north);
+\end{tikzpicture}
+\caption{End-to-end econometric workflow for testing asymmetric volatility and shock memory on NSE Nifty 50 (2015--2025).}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Data, Sample Construction, and Quality Auditing}
+Daily historical Nifty 50 index records (Date, Close/Price, Open, High, Low, Volume, Change \%) were compiled covering 2,931 trading sessions from January 1, 2015 to October 30, 2026. The raw source was reverse-sorted newest-first and therefore re-ordered chronologically (oldest to newest). In strict adherence to the pre-registered research sample (January 1, 2015--December 31, 2025), 2,726 closing prices enter the primary sample, yielding $N = 2,725$ daily percentage logarithmic returns:
+\begin{equation}
+r_t = 100 \times \ln\left(\frac{P_t}{P_{t-1}}\right), \qquad t = 2, \dots, 2726,
+\end{equation}
+with the first return ($2015\text{-}01\text{-}01$) left blank because no prior closing price exists in-sample. The remaining 205 observations from 2026 are preserved separately and excluded from all parameter estimation.
+
+Rather than silently winsorizing or deleting extreme crashes, all records undergo automated auditing: zero unparseable dates, zero duplicate dates, zero non-positive closes, zero OHLC ordering violations, and four missing volume entries. Twelve sessions with $|r_t| > 5\%$ (five exceeding $6$ standard deviations during March--April 2020, plus single-day moves on August 24, 2015, September 20, 2019, and June 4, 2024) are flagged as genuine market events and retained. Cross-checking computed log returns against the source simple \texttt{Change \%} column yields a correlation of $0.99973$ and a mean absolute discrepancy of $0.0065$ percentage points (driven purely by $\ln(1+x)$ versus $x$).
+
+\subsection{Preliminary Diagnostics: Stationarity and ARCH Effects}
+Before estimating conditional variance models, we test return stationarity via the Augmented Dickey--Fuller (ADF) regression with a constant and AIC-selected lag length:
+\begin{equation}
+\Delta r_t = c + \delta r_{t-1} + \sum_{i=1}^{p} \phi_i \Delta r_{t-i} + u_t,
+\end{equation}
+testing $H_0:\delta=0$ (unit root). Next, using mean-equation residuals $\varepsilon_t = r_t - \bar{r}$, Engle's \cite{engle1982} ARCH-LM test regresses $\varepsilon_t^2$ on $q$ lagged squared residuals; under $H_0$ (homoskedasticity), $\text{LM} = T\cdot R^2 \sim \chi^2(q)$.
+
+\subsection{GARCH(1,1) and EGARCH(1,1) Specifications}
+Both models employ a constant conditional mean equation $r_t = \mu + \varepsilon_t$, where $\varepsilon_t = \sigma_t z_t$ and innovations $z_t$ are either i.i.d.\ standard normal $\mathcal{N}(0,1)$ or standardised Student-$t$ with $\nu > 2$ degrees of freedom to accommodate fat tails.
+
+\subsubsection{Symmetric GARCH(1,1)}
+Following Bollerslev \cite{bollerslev1986}, conditional variance evolves as:
+\begin{equation}
+\sigma_t^2 = \omega + \alpha_1 \varepsilon_{t-1}^2 + \beta_1 \sigma_{t-1}^2,
+\end{equation}
+subject to $\omega > 0$, $\alpha_1 \ge 0$, $\beta_1 \ge 0$, and covariance stationarity $\alpha_1 + \beta_1 < 1$. Because $\varepsilon_{t-1}^2 = (-\varepsilon_{t-1})^2$, positive and negative shocks of equal size produce identical next-day variance. When $\alpha_1 + \beta_1 < 1$, the unconditional variance is $\bar{\sigma}^2 = \omega / (1 - \alpha_1 - \beta_1)$.
+
+\subsubsection{Asymmetric EGARCH(1,1)}
+Following Nelson \cite{nelson1991} and matching the \texttt{arch} estimation specification, conditional log-variance evolves as:
+\begin{equation}
+\ln(\sigma_t^2) = \omega + \alpha_1 \left(|z_{t-1}| - \mathbb{E}|z_{t-1}|\right) + \gamma_1 z_{t-1} + \beta_1 \ln(\sigma_{t-1}^2),
+\end{equation}
+where $\mathbb{E}|z| = \sqrt{2/\pi} \approx 0.7979$ serves as the centring constant. Here, $\alpha_1$ governs the \emph{magnitude} effect, $\beta_1$ governs log-variance \emph{persistence}, and $\gamma_1$ captures \emph{directional asymmetry}. For a negative shock ($z_{t-1} = -k < 0$), the total news impact coefficient is $(\alpha_1 - \gamma_1)k$, whereas for an equal positive shock ($z_{t-1} = +k > 0$), it is $(\alpha_1 + \gamma_1)k$. Thus, $\gamma_1 < 0$ implies that negative shocks elevate next-day variance more than positive shocks. Parameters are estimated by quasi-maximum likelihood (SLSQP) with Bollerslev--Wooldridge heteroskedasticity-consistent robust standard errors.
+
+\textbf{A small worked example.} Using our full-sample normal EGARCH(1,1) estimates ($\omega=-0.0041$, $\alpha_1=0.1685$, $\gamma_1=-0.0975$, $\beta_1=0.9663$), the steady-state log-variance fixed point is $L^* = \omega/(1-\beta_1) = -0.1213$ ($\bar{\sigma}^2 = \exp(L^*) = 0.8858\%^2$, $\bar{\sigma} = 0.9412\%$). Applying a two-standard-deviation negative shock ($z=-2$) raises next-day log-variance by $\alpha_1(2 - 0.7979) + \gamma_1(-2) = +0.2025 + 0.1950 = +0.3975$, lifting variance to $\exp(-0.1213 + 0.3975) = 1.3182\%^2$ ($+48.8\%$ above baseline, $\sigma_1 = 1.1481\%$). By contrast, a $+2\sigma$ positive shock changes log-variance by $+0.2025 - 0.1950 = +0.0075$, yielding $\exp(-0.1213 + 0.0075) = 0.8924\%^2$ ($+0.75\%$ above baseline, $\sigma_1 = 0.9447\%$). Under symmetric GARCH(1,1), both $+2\sigma$ and $-2\sigma$ shocks generate an identical $+31.1\%$ variance jump ($\sigma_1 = 1.1413\%$).
+
+\subsection{Shock Memory, Impulse Decay, and Long-Range Dependence}
+To evaluate whether market shocks possess memory—and whether negative shocks linger longer—we combine four complementary frameworks:
+
+\subsubsection{Model-Implied Variance Impulse Decay}
+In GARCH(1,1), excess conditional variance decays geometrically over horizon $h \ge 1$ as $\text{VIRF}(h) = (\alpha_1 + \beta_1)^{h-1} \Delta\sigma_1^2$. The $p$-fraction decay horizon (e.g., $p=0.50$ for half-life, $p=0.90, 0.95, 0.99$) is:
+\begin{equation}
+h_{p} = \frac{\ln(1 - p)}{\ln(\phi)}, \qquad \phi = \begin{cases} \alpha_1 + \beta_1 & \text{GARCH}, \\ |\beta_1| & \text{EGARCH}, \end{cases}
+\end{equation}
+and the cumulative variance impulse multiplier is $M = (1 - \phi)^{-1}$. In EGARCH(1,1), holding future innovations at the reference assumption (news term $=0$), log-variance evolves as $L_{t+h} = \omega + \beta_1 L_{t+h-1}$. Even though $\beta_1$ is identical across shock signs, a larger day-1 jump under $z < 0$ causes variance to remain above any fixed operational threshold (e.g., $+5\%$ or $+10\%$ above $\bar{\sigma}^2$) for substantially more trading days.
+
+\subsubsection{Extended ACF and Ljung--Box Portmanteau Decay}
+We compute sample autocorrelations $\hat{\rho}_k$ up to lag $k=60$ (roughly one quarter) and Ljung--Box $Q(L)$ statistics at $L \in \{10, 20, 40, 60\}$ for $r_t$, $|r_t|$, and $\varepsilon_t^2 = (r_t-\bar{r})^2$ against the white-noise $95\%$ band $\pm 1.96/\sqrt{N} = \pm 0.0375$.
+
+\subsubsection{Classical Hurst Exponent and Lo's (1991) Modified R/S Test}
+For dyadic block sizes $n \in \{16, 32, \dots, 1024\}$, the classical Rescaled Range $R/S(n)$ slope estimates the Hurst exponent $H$, where $H=0.5$ indicates independence and $H > 0.5$ indicates persistence. To avoid false long-memory rejection caused by short-lag clustering, Lo \cite{lo1991} normalizes the cumulative deviation range by the Bartlett-kernel Newey--West long-run standard deviation $\hat{\sigma}_T(q)$ across lag truncations $q$:
+\begin{equation}
+V_q = \frac{\max_{1 \le k \le T} \sum_{j=1}^k (x_j - \bar{x}) - \min_{1 \le k \le T} \sum_{j=1}^k (x_j - \bar{x})}{\sqrt{T \left[\hat{\gamma}_0 + 2\sum_{j=1}^q \left(1 - \frac{j}{q+1}\right)\hat{\gamma}_j\right]}}.
+\end{equation}
+Under $H_0$ (short-range dependence), the upper-tail $5\%$ and $1\%$ critical values of $V_q$ are $1.747$ and $2.098$, respectively \cite{lo1991}. We evaluate $q \in \{5, 10, 20\}$ alongside Andrews' automatic bandwidth $q^*$.
+
+\subsubsection{GPH (1983) Fractional Integration Estimator}
+Geweke and Porter-Hudak \cite{geweke1983} estimate the memory order $d$ by regressing the log periodogram $I(\lambda_j)$ at low Fourier frequencies $\lambda_j = 2\pi j/T$ ($j=1,\dots,m$) on $-2\ln(2\sin(\lambda_j/2))$:
+\begin{equation}
+\ln I(\lambda_j) = c - d \ln\left(4\sin^2(\lambda_j/2)\right) + u_j,
+\end{equation}
+using $m = \lfloor T^{0.5} \rfloor = 52$ and sensitivity bandwidth $m = \lfloor T^{0.6} \rfloor = 115$, with asymptotic standard error $\pi/\sqrt{24m}$. Values $0 < d < 0.5$ confirm covariance-stationary long memory with hyperbolic ACF decay $\rho(k) \propto k^{2d-1}$.
+
+\subsection{Robustness, Wald Tests, and Out-of-Sample Forecasting}
+To check regime stability, all models are re-estimated across Pre-COVID (2015--2019, $n=1233$), COVID (2020, $n=252$), and Post-COVID (2021--2025, $n=1240$). Cross-period differences in $\gamma$ are tested via an approximate independent-sample Wald $z$-test, $z = (\hat{\gamma}_A - \hat{\gamma}_B)/\sqrt{\text{SE}_A^2 + \text{SE}_B^2}$, flagging any near-unit-root sub-sample ($\phi \ge 0.995$).
+
+For out-of-sample forecasting, the dataset is split chronologically at January 1, 2023 ($n_{\text{train}} = 1981$, $n_{\text{test}} = 744$). Using an expanding window refitted every $21$ trading days with zero look-ahead bias, one-step-ahead variance forecasts $h_t$ are evaluated against both squared demeaned returns and Parkinson high-low range variance \cite{parkinson1980}, $y_t^{\text{PK}} = \frac{10^4}{4\ln 2}[\ln(H_t/L_t)]^2$, using MSE, MAE, and QLIKE $=\ln h_t + y_t/h_t$ \cite{patton2011}, tested via Diebold--Mariano statistics with Newey--West (5 lags) HAC variance.
+
+\section{Empirical Results}
+
+\subsection{Descriptive Statistics, Stationarity, and ARCH Clustering}
+Table~\ref{tab:desc} reports summary statistics across the full sample and sub-periods. Across all 2,725 trading days, Nifty 50 daily log returns average $+0.0422\%$ with a daily standard deviation of $1.0267\%$ ($16.30\%$ annualized). Returns are noticeably left-skewed ($-1.369$) and severely leptokurtic (kurtosis $= 23.62$ versus $3$ for a Gaussian), driving the Jarque--Bera statistic to $49,115.1$ ($p < 10^{-300}$) and motivating our Student-$t$ robustness checks. Volatility surged sharply during 2020 ($\sigma = 1.9976\%$ daily, $31.71\%$ annualized, spanning $-13.90\%$ to $+8.40\%$) compared with calm Pre-COVID ($13.64\%$) and Post-COVID ($13.97\%$) levels.
+
+\begin{table}[t]
+\centering
+\caption{Descriptive Statistics of Daily Nifty 50 Log Returns (\%)}
+\label{tab:desc}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+\textbf{Period} & \textbf{N} & \textbf{Mean} & \textbf{Std} & \textbf{Ann.$\sigma$} & \textbf{Skew} & \textbf{Kurt} & \textbf{Min / Max} \\
+\midrule
+Pre-COVID & 1,233 & 0.0312 & 0.8591 & 13.64\% & $-0.255$ & 6.77 & $-6.10$ / $+5.18$ \\
+COVID (2020) & 252 & 0.0551 & 1.9976 & 31.71\% & $-1.753$ & 15.48 & $-13.90$ / $+8.40$ \\
+Post-COVID & 1,240 & 0.0504 & 0.8803 & 13.97\% & $-0.435$ & 7.38 & $-6.11$ / $+4.63$ \\
+\textbf{Full Sample} & \textbf{2,725} & \textbf{0.0422} & \textbf{1.0267} & \textbf{16.30\%} & \textbf{$-1.369$} & \textbf{23.62} & \textbf{$-13.90$ / $+8.40$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Diagnostic prerequisites confirm GARCH suitability unequivocally: the ADF statistic is $-14.472$ (11 AIC lags, $p = 6.58\times 10^{-27}$ vs.\ $1\%$ critical value $-3.433$), rejecting a unit root and confirming stationarity. Engle's ARCH-LM test strongly rejects conditional homoskedasticity at both 5 lags ($\text{LM} = 462.36$, $p = 1.06\times 10^{-97}$) and 10 lags ($\text{LM} = 699.35$, $p = 8.65\times 10^{-144}$).
+
+\subsection{Full-Sample GARCH(1,1) and EGARCH(1,1) Estimates}
+Table~\ref{tab:fullmodels} presents full-sample parameter estimates, persistence, information criteria, and residual diagnostics across all four specifications. All models converge cleanly.
+
+\begin{table*}[t]
+\centering
+\caption{Full-Sample Econometric Estimates, Persistence, and Diagnostics (2015--2025, $N=2,725$)}
+\label{tab:fullmodels}
+\begin{tabular}{@{}lcccccccccc@{}}
+\toprule
+\textbf{Model} & $\boldsymbol{\mu}$ & $\boldsymbol{\omega}$ & $\boldsymbol{\alpha_1}$ & $\boldsymbol{\beta_1}$ & $\boldsymbol{\gamma_1}$ (SE, $t$, $p$) & $\boldsymbol{\nu}$ & \textbf{Pers. ($\phi$)} & \textbf{Half-Life} & \textbf{LogLik / AIC / BIC} & \textbf{LB $z^2$ / ARCH $p$} \\
+\midrule
+GARCH-N & 0.0671 & 0.0241 & 0.1037 & 0.8720 & --- & --- & 0.9757 & 28.2 d & $-3474.5$ / 6957.0 / 6980.7 & 0.5886 / 0.5280 \\
+EGARCH-N & 0.0373 & $-0.0041$ & 0.1685 & 0.9663 & \textbf{$-$0.0975} (0.0200, $-4.87$, $1.13\text{e-}6$) & --- & 0.9663 & 20.2 d & $-3443.8$ / 6897.5 / 6927.1 & 0.0213 / 0.0146 \\
+GARCH-$t$ & 0.0768 & 0.0253 & 0.0779 & 0.8915 & --- & 6.44 & 0.9694 & 22.3 d & $-3402.3$ / 6814.6 / 6844.2 & 0.1125 / 0.1098 \\
+EGARCH-$t$ & 0.0632 & $-0.0085$ & 0.1244 & 0.9706 & \textbf{$-$0.1047} (0.0157, $-6.65$, $2.93\text{e-}11$) & 6.78 & 0.9706 & 23.2 d & \textbf{$-3367.6$ / 6747.3 / 6782.7} & 0.0051 / 0.0039 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Under normal innovations, EGARCH(1,1) yields $\hat{\gamma}_1 = -0.0975$ (robust SE $= 0.0200$, $t = -4.87$, two-sided $p = 1.13\times 10^{-6}$, one-sided $p = 5.66\times 10^{-7}$). Switching to Student-$t$ innovations ($\hat{\nu} = 6.78$, confirming heavy tails) strengthens rather than weakens the asymmetry estimate to $\hat{\gamma}_1 = -0.1047$ (robust SE $= 0.0157$, $t = -6.65$, two-sided $p = 2.93\times 10^{-11}$). Consequently, $H_0: \gamma = 0$ is rejected decisively in favour of $H_1: \gamma < 0$. EGARCH-$t$ also attains the highest log-likelihood ($-3367.64$) and lowest AIC ($6747.28$) and BIC ($6782.74$). Note, however, that while GARCH-$t$ eliminates all remaining 10-lag clustering in squared standardised residuals (Ljung--Box $z^2$ $p = 0.1125$, ARCH-LM $p = 0.1098$), small residual clustering remains detectable at lag 10 in EGARCH ($p = 0.0213$ normal; $p = 0.0051$ $t$, though insignificant by lag 20 with $p = 0.150$ and $p = 0.062$), hinting at long-memory dynamics beyond a single lag.
+
+\subsection{News-Impact Curve and Asymmetric Shock Experiments}
+Figure~\ref{fig:nic} contrasts the model-implied News Impact Curves starting from each model's steady state. Whereas GARCH(1,1) produces a symmetric parabola around $z=0$ ($\sigma_1^2 = 1.3026\%^2$ at both $z=-2$ and $z=+2$), EGARCH(1,1) tilts sharply upward on the negative half-axis ($\sigma_1^2 = 1.3182\%^2$ at $z=-2$ vs.\ $0.8924\%^2$ at $z=+2$, and $2.2439\%^2$ at $z=-4$ vs.\ $1.0285\%^2$ at $z=+4$).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.96\linewidth, height=4.5cm,
+  xlabel={Standardised Shock $z_{t-1}$},
+  ylabel={Next-Day Variance (\%$^2$)},
+  xmin=-4, xmax=4, ymin=0.6, ymax=2.7,
+  grid=both, grid style={gray!15},
+  legend style={at={(0.5,0.97)},anchor=north,font=\scriptsize,fill=white,fill opacity=0.85},
+  tick label style={font=\scriptsize}, label style={font=\scriptsize}
+]
+\addplot[voltblue, thick, dashed, mark=*, mark size=1.3pt] coordinates {
+  (-4,2.5388) (-3,1.8177) (-2,1.3026) (-1,0.9936) (0,0.8906) (1,0.9936) (2,1.3026) (3,1.8177) (4,2.5388)
+};
+\addlegendentry{GARCH(1,1) symmetric}
+\addplot[bearred, very thick, mark=square*, mark size=1.3pt] coordinates {
+  (-4,2.2439) (-3,1.7198) (-2,1.3182) (-1,1.0103) (0,0.7744) (1,0.8313) (2,0.8924) (3,0.9580) (4,1.0285)
+};
+\addlegendentry{EGARCH(1,1) asymmetric}
+\end{axis}
+\end{tikzpicture}
+\caption{Model-implied News Impact Curves from full-sample normal estimates evaluated at steady-state prior volatility.}
+\label{fig:nic}
+\end{figure}
+
+\subsection{Do Volatility Shocks Have Memory?}
+To answer whether Nifty 50 shocks possess memory—and whether bad news endures longer—we examine both model-free long-memory tests and model-implied impulse decay.
+
+\subsubsection{Model-Free Long-Memory Evidence}
+Table~\ref{tab:longmem} and Fig.~\ref{fig:acf} reveal a stark contrast between mean returns and volatility proxies. Daily log returns $r_t$ exhibit near-zero autocorrelation ($\hat{\rho}_1 = -0.0253$, only $10/60$ lags significant), a Hurst exponent of $H = 0.576$, and Lo's modified R/S statistic $V_{10} = 1.403$ (well below the $5\%$ critical value $1.747$), failing to reject short-range memory in the mean. By contrast, volatility proxies display unmistakable long-range dependence:
+\begin{itemize}
+\item \textbf{Slowly Decaying ACF:} Absolute returns $|r_t|$ remain positive and statistically significant across \textbf{55 of 60 lags} ($\hat{\rho}_1 = 0.2609$, $\hat{\rho}_{10} = 0.1980$, $\hat{\rho}_{20} = 0.1249$, $\hat{\rho}_{60} = 0.0334$, Ljung--Box $Q(60) = 2944.8$, $p < 10^{-300}$). Squared demeaned returns $\varepsilon_t^2$ remain significant across 27 of 60 lags ($Q(60) = 1985.3$).
+\item \textbf{Hurst $H$ \& Lo's Modified R/S:} Classical R/S yields $H = 0.811$ for $|r_t|$ and $H = 0.758$ for $\varepsilon_t^2$. Crucially, even after removing short-lag dependence via Bartlett HAC normalization, Lo's modified R/S statistic for $|r_t|$ reaches $V_5 = 3.124$, $V_{10} = 2.534$, and $V_{q^*=11} = 2.459$—all exceeding the $1\%$ upper-tail critical threshold ($2.098$).
+\item \textbf{GPH Fractional Integration ($d$):} Semiparametric GPH estimation ($m = 52$) finds $\hat{d} = 0.320$ ($\text{SE} = 0.0889$, $t = 3.60$, $p = 3.20\times 10^{-4}$) for $|r_t|$, $\hat{d} = 0.175$ ($p = 0.049$) for $\varepsilon_t^2$, and $\hat{d} = 0.496$ ($p = 2.42\times 10^{-8}$) for $\ln(\varepsilon_t^2)$. All estimates lie within $0 < d < 0.5$ (and remain strongly positive at $m=115$: $\hat{d}=0.424$ for $|r_t|$, $p = 1.29\times 10^{-12}$), confirming covariance-stationary long memory in volatility.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Model-Free Shock Memory Tests (60-Lag ACF, Hurst $H$, Lo's $V_q$, GPH $d$)}
+\label{tab:longmem}
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Series} & \textbf{ACF(1 / 20 / 60)} & \textbf{Sig.\ Lags} & \textbf{Hurst $H$} & \textbf{Lo $V_{10}$} & \textbf{Lo $V_{q^*}$} & \textbf{GPH $d$ ($p$)} \\
+\midrule
+$r_t$ (returns) & $-0.025$ / $0.039$ / $-0.032$ & 10/60 & 0.576 & 1.403 & 1.443 & --- \\
+$|r_t|$ (abs.\ ret) & $0.261$ / $0.125$ / $0.033$ & \textbf{55/60} & \textbf{0.811} & \textbf{2.534}$^{**}$ & \textbf{2.459}$^{**}$ & \textbf{0.320} (3.2e-4) \\
+$\varepsilon_t^2$ (sq.\ ret) & $0.190$ / $0.043$ / $0.004$ & 27/60 & 0.758 & 1.696 & 1.756$^{*}$ & 0.175 (0.049) \\
+$\ln(\varepsilon_t^2)$ & --- & --- & --- & --- & --- & \textbf{0.496} (2.4e-8) \\
+\bottomrule
+\multicolumn{7}{@{}l@{}}{\scriptsize $^{*}p<0.05$ (Lo crit.\ 1.747), $^{**}p<0.01$ (Lo crit.\ 2.098). GPH reported at $m=\lfloor T^{0.5}\rfloor=52$.}
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.96\linewidth, height=4.2cm,
+  xlabel={Lag $k$ (Trading Days)},
+  ylabel={Sample ACF $\hat{\rho}_k$},
+  xmin=1, xmax=60, ymin=-0.06, ymax=0.31,
+  grid=both, grid style={gray!15},
+  legend style={at={(0.98,0.97)},anchor=north east,font=\scriptsize,fill=white,fill opacity=0.85},
+  tick label style={font=\scriptsize}, label style={font=\scriptsize}
+]
+\addplot[violetacc, very thick] coordinates {
+  (1,0.2609) (5,0.2202) (10,0.1980) (15,0.1787) (20,0.1249) (30,0.0945) (40,0.0470) (50,0.0652) (60,0.0334)
+};
+\addlegendentry{$|r_t|$ (55/60 sig.)}
+\addplot[bearred, thick] coordinates {
+  (1,0.1901) (5,0.2864) (10,0.1206) (15,0.1054) (20,0.0425) (30,0.0413) (40,0.0183) (50,0.0120) (60,0.0043)
+};
+\addlegendentry{$\varepsilon_t^2$ (27/60 sig.)}
+\addplot[voltblue, thick, dashed] coordinates {
+  (1,-0.0253) (5,0.0675) (10,0.0568) (15,0.0372) (20,0.0386) (30,-0.0045) (40,0.0099) (50,-0.0228) (60,-0.0321)
+};
+\addlegendentry{$r_t$ (mean returns)}
+\addplot[orange!85!black, dotted, thick] coordinates {(1,0.0375) (60,0.0375)};
+\addlegendentry{$+95\%$ band ($0.0375$)}
+\end{axis}
+\end{tikzpicture}
+\caption{Empirical autocorrelation decay across 60 trading days: mean returns oscillate near zero while $|r_t|$ and $\varepsilon_t^2$ decay slowly.}
+\label{fig:acf}
+\end{figure}
+
+\subsubsection{Model-Implied Memory and Asymmetric Shock Duration}
+Within parametric models, full-sample persistence is $\alpha_1+\beta_1 = 0.9757$ for GARCH-normal (half-life $28.2$ days, $90\%$ decay $93.6$ days, $95\%$ decay $121.8$ days) and $\beta_1 = 0.9663$ for EGARCH-normal (log-variance half-life $20.2$ days, $90\%$ decay $67.2$ days, $95\%$ decay $87.5$ days). Under Student-$t$ errors, EGARCH persistence rises slightly to $\beta_1 = 0.9706$ (half-life $23.2$ days, $95\%$ decay $100.3$ days). Across 106 rolling 504-day EGARCH windows (2017--2025), $\gamma_t < 0$ in all $106/106$ windows ($82/106$ significant at $5\%$), while rolling half-life has a median of $11.6$ days and peaks at $122.8$ days during the 2020--2021 turbulence.
+
+Crucially, Table~\ref{tab:asymdur} and Fig.~\ref{fig:decay} reveal how directional asymmetry transforms \emph{effective shock duration}. Under normal EGARCH(1,1), a $-2\sigma$ shock lifts day-1 variance by $+48.8\%$ and keeps conditional variance above $+10\%$ of steady state for \textbf{42 trading days} and above $+5\%$ for \textbf{62 trading days} ($\approx 3$ months), generating a 60-day cumulative excess variance of $10.260$. By contrast, a $+2\sigma$ shock lifts day-1 variance by only $+0.75\%$, spends \textbf{0 days} above $+5\%$, and accumulates only $0.172$ excess variance—a \textbf{59.7$\times$ cumulative memory gap}. For a severe $\pm 3\sigma$ shock, a negative surprise remains $>+5\%$ above baseline for \textbf{77 trading days} versus only \textbf{14 days} for a positive surprise ($10.1\times$ cumulative excess-variance ratio).
+
+\begin{table}[t]
+\centering
+\caption{Asymmetric Shock Duration Above Steady-State Variance}
+\label{tab:asymdur}
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Dist./Shock} & \multicolumn{2}{c}{\textbf{Day-1 $\Delta\sigma^2$ (\%)}} & \multicolumn{2}{c}{\textbf{Days $>+10\%$}} & \multicolumn{2}{c}{\textbf{Days $>+5\%$}} & \textbf{60d Excess} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+ & $+k\sigma$ & $-k\sigma$ & $+k\sigma$ & $-k\sigma$ & $+k\sigma$ & $-k\sigma$ & \textbf{Ratio ($- / +$)} \\
+\midrule
+N ($\pm 1\sigma$) & $-6.1\%$ & $+14.1\%$ & 0 & 10 & 0 & 29 & $\infty$ ($+<0$) \\
+N ($\pm 2\sigma$) & $+0.8\%$ & $+48.8\%$ & 0 & \textbf{42} & 0 & \textbf{62} & \textbf{59.7$\times$} \\
+N ($\pm 3\sigma$) & $+8.2\%$ & $+94.2\%$ & 0 & \textbf{57} & 14 & \textbf{77} & \textbf{10.1$\times$} \\
+$t$ ($\pm 2\sigma$) & $-5.8\%$ & $+43.2\%$ & 0 & \textbf{45} & 0 & \textbf{67} & $\infty$ ($+<0$) \\
+$t$ ($\pm 3\sigma$) & $-3.9\%$ & $+80.0\%$ & 0 & \textbf{61} & 0 & \textbf{84} & $\infty$ ($+<0$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.96\linewidth, height=4.2cm,
+  xlabel={Horizon $h$ (Trading Days After Shock)},
+  ylabel={Excess Variance (\% vs.\ Steady State)},
+  xmin=1, xmax=120, ymin=0, ymax=53,
+  grid=both, grid style={gray!15},
+  legend style={at={(0.98,0.97)},anchor=north east,font=\scriptsize,fill=white,fill opacity=0.85},
+  tick label style={font=\scriptsize}, label style={font=\scriptsize}
+]
+\addplot[bearred, very thick] coordinates {
+  (1,48.82) (5,41.43) (10,33.92) (15,27.90) (20,23.04) (30,15.86) (45,9.21) (60,5.41) (90,1.90) (120,0.68)
+};
+\addlegendentry{EGARCH $-2\sigma$ (62d $>5\%$)}
+\addplot[voltblue, thick, dashed] coordinates {
+  (1,31.11) (5,28.19) (10,24.93) (15,22.04) (20,19.49) (30,15.24) (45,10.54) (60,7.28) (90,3.48) (120,1.66)
+};
+\addlegendentry{GARCH $\pm 2\sigma$ (75d $>5\%$)}
+\addplot[bullgreen, very thick] coordinates {
+  (1,0.75) (5,0.65) (10,0.55) (15,0.46) (20,0.39) (30,0.28) (45,0.17) (60,0.10) (90,0.04) (120,0.01)
+};
+\addlegendentry{EGARCH $+2\sigma$ (0d $>5\%$)}
+\addplot[orange!85!black, dotted, thick] coordinates {(1,5) (120,5)};
+\addlegendentry{$+5\%$ threshold}
+\end{axis}
+\end{tikzpicture}
+\caption{Model-implied 120-day variance impulse decay after $\pm 2\sigma$ shocks (full-sample normal parameters).}
+\label{fig:decay}
+\end{figure}
+
+\subsection{Sub-Period Robustness and Wald $\gamma$-Difference Tests}
+Table~\ref{tab:robust} summarizes sub-period parameter stability. Under normal innovations, $\gamma$ is negative and statistically significant in every regime: $-0.1460$ ($p=5.72\times 10^{-6}$) Pre-COVID, $-0.1597$ ($p=2.32\times 10^{-5}$) during COVID-2020, and $-0.1348$ ($p=0.0038$) Post-COVID. Pairwise Wald $z$-tests find no statistically significant shifts across normal regimes (Pre vs.\ COVID $z=0.28, p=0.782$; Pre vs.\ Post $z=-0.20, p=0.844$; COVID vs.\ Post $z=-0.42, p=0.678$). Under Student-$t$ errors, the small 252-day COVID fit sits on a near-unit-root boundary ($\beta_1 \approx 1.000$, $\hat{\nu}=2.70$, flagged automatically), rendering Wald comparisons involving 2020-$t$ unreliable, whereas Pre-COVID-$t$ ($\gamma=-0.1446$) and Post-COVID-$t$ ($\gamma=-0.1430$) are virtually identical ($z=-0.03, p=0.979$). Notably, EGARCH persistence moderated Post-COVID ($\beta_1=0.8822$, half-life $5.5$ days normal; $6.6$ days $t$) compared with Pre-COVID ($16.4$ days) and COVID ($23.1$ days), even though GARCH persistence remained near $0.976$ ($28.5$ days).
+
+\begin{table}[t]
+\centering
+\caption{Sub-Period Robustness: Asymmetry ($\gamma$), Persistence ($\phi$), and Half-Life}
+\label{tab:robust}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Regime} & \textbf{N} & \textbf{GARCH $\alpha+\beta$} & \textbf{G-HL} & \textbf{EGARCH $\beta$} & \textbf{E-HL} & \textbf{EGARCH $\gamma$} & \textbf{$\gamma$ $p$-val} \\
+\midrule
+Pre (N) & 1,233 & 0.9721 & 24.5 d & 0.9586 & 16.4 d & $-0.1460$ & 5.72e-6 \\
+COVID (N) & 252 & 0.9495 & 13.4 d & 0.9704 & 23.1 d & $-0.1597$ & 2.32e-5 \\
+Post (N) & 1,240 & 0.9759 & 28.5 d & 0.8822 & 5.5 d & $-0.1348$ & 0.0038 \\
+Pre ($t$) & 1,233 & 0.9647 & 19.3 d & 0.9600 & 17.0 d & $-0.1446$ & 7.39e-8 \\
+COVID ($t$) & 252 & 0.9930 & 98.3 d & 1.0000$^\dagger$ & $\infty^\dagger$ & $-0.2870^\dagger$ & $<10^{-16}$ \\
+Post ($t$) & 1,240 & 0.9739 & 26.2 d & 0.9008 & 6.6 d & $-0.1430$ & 0.0091 \\
+\bottomrule
+\multicolumn{8}{@{}l@{}}{\scriptsize $^\dagger$Flagged near-unit-root fit ($\phi \ge 0.995$) in the 252-day COVID Student-$t$ sub-sample.}
+\end{tabular}
+\end{table}
+
+\subsection{Out-of-Sample Forecast Evaluation (2023--2025)}
+Table~\ref{tab:oos} evaluates expanding-window one-step-ahead variance forecasts across 744 out-of-sample trading days (January 2023--December 2025). Both GARCH(1,1) and EGARCH(1,1) decisively beat a naive expanding historical-variance benchmark across every loss metric (reducing Parkinson QLIKE from $0.4713$ to $0.0706$--$0.1029$ and MSE from $1.6542$ to $1.1841$--$1.2378$). Between GARCH and EGARCH, EGARCH achieves slightly lower MSE and MAE on both proxies ($3.0586$ vs.\ $3.0656$ squared return; $1.1841$ vs.\ $1.2378$ Parkinson), whereas GARCH achieves slightly lower QLIKE ($0.3574$ vs.\ $0.4122$ squared return; $0.0706$ vs.\ $0.1029$ Parkinson). Diebold--Mariano tests on QLIKE yield $p = 0.277$ (squared return) and $p = 0.359$ (Parkinson), confirming no statistically significant difference in one-step-ahead out-of-sample QLIKE accuracy during the relatively calm 2023--2025 test window.
+
+\begin{table}[t]
+\centering
+\caption{Expanding-Window Out-of-Sample Variance Forecasts (2023--2025, $n_{\text{test}}=744$)}
+\label{tab:oos}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Proxy} & \textbf{Model} & \textbf{MSE} & \textbf{QLIKE} & \textbf{MAE} & \textbf{DM QLIKE ($p$)} \\
+\midrule
+\multirow{3}{*}{Sq.\ Return} & GARCH(1,1) & 3.0656 & \textbf{0.3574} & 0.6751 & \multirow{3}{*}{$-1.09$ (0.277)} \\
+ & EGARCH(1,1) & \textbf{3.0586} & 0.4122 & \textbf{0.6681} & \\
+ & Hist.\ Var & 3.4300 & 0.6311 & 1.0128 & \\
+\midrule
+\multirow{3}{*}{Parkinson} & GARCH(1,1) & 1.2378 & \textbf{0.0706} & 0.4580 & \multirow{3}{*}{$-0.92$ (0.359)} \\
+ & EGARCH(1,1) & \textbf{1.1841} & 0.1029 & \textbf{0.4512} & \\
+ & Hist.\ Var & 1.6542 & 0.4713 & 0.8794 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion}
+
+\subsection{Why Negative Shocks Raise Volatility More—and Last Longer}
+The strongly negative and robust EGARCH $\gamma_1$ ($-0.0975$ normal; $-0.1047$ Student-$t$) confirms asymmetric volatility in the Indian equity market, consistent with both corporate leverage effects \cite{black1976,christie1982} and volatility feedback during risk-off episodes \cite{campbell1992,karmakar2007}. Crucially, our shock-memory decomposition demonstrates that asymmetry is not merely a one-day spike: because $\beta_1 \approx 0.966$--$0.971$, the initial $+48.8\%$ variance jump triggered by a $-2\sigma$ shock decays only gradually, keeping conditional variance elevated above $+5\%$ for roughly three trading months ($62$--$67$ trading days), whereas an equal $+2\sigma$ rally dissipates near steady state almost immediately ($0$ days above $+5\%$).
+
+\subsection{Short-Memory GARCH vs.\ Empirical Long Memory}
+Comparing parametric persistence ($\alpha_1+\beta_1 = 0.9757$, $\beta_1 = 0.9663$) with non-parametric diagnostics ($H = 0.811$, Lo's $V_{10} = 2.534$, GPH $d = 0.320$ on $|r_t|$ and $d = 0.496$ on $\ln(\varepsilon_t^2)$) highlights an important econometric insight. While a single-lag GARCH/EGARCH model enforces geometric decay $\phi^h$ that approaches zero by lag 120, empirical Nifty 50 volatility displays genuine long-range dependence with hyperbolic autocorrelation decay across 55 of 60 lags. That EGARCH leaves minor residual squared-residual autocorrelation at lag 10 ($p=0.021$)—even though it clears by lag 20 ($p=0.150$)—is consistent with multi-horizon or fractional volatility components.
+
+\subsection{Statistical Significance vs.\ Out-of-Sample Forecast Equivalence}
+Why does EGARCH fail to beat GARCH significantly on out-of-sample QLIKE in 2023--2025 despite overwhelming in-sample significance for $\gamma$ ($p < 10^{-6}$)? First, out-of-sample 2023--2025 represents a low-volatility expansion ($\sigma_{\text{post}} = 13.97\%$) with very few multi-sigma crash clusters. Second, QLIKE penalizes slight under-prediction of quiet-day variance heavily, whereas GARCH's higher baseline persistence ($\alpha+\beta=0.9757$) smooths quiet spells conservatively. Third, in-sample parameter testing and one-step-ahead loss minimization answer distinct econometric questions: a genuine structural asymmetry need not dominate unconditional one-day forecast noise in calm regimes.
+
+\subsection{Study Limitations}
+First, the study examines a single headline index (Nifty 50) using daily close-to-close returns and a constant conditional mean, without intraday realized-variance estimators or alternative asymmetric specifications (GJR-GARCH, APARCH, FIGARCH/FIEGARCH). Second, EGARCH parameter estimation relies on standardised innovations $z_t = \varepsilon_t/\sigma_t$ rather than raw return signs; a small positive return can still constitute a negative innovation when $\mu > 0$. Third, shock-impulse curves are model-implied experiments holding subsequent shocks at their reference expectation, not multi-step market forecasts.
+
+\section{Conclusion, Recommendations \& Implications}
+
+\subsection{Summary of Findings}
+Using 2,725 daily Nifty 50 log returns (2015--2025), this study establishes two principal empirical results:
+\begin{enumerate}
+\item \textbf{Asymmetry Confirmed ($H_0$ Rejected):} Negative market innovations increase subsequent conditional volatility significantly more than positive innovations of equal magnitude ($\gamma = -0.0975$, $p = 1.13\times 10^{-6}$ normal; $\gamma = -0.1047$, $p = 2.93\times 10^{-11}$ Student-$t$), holding consistently across Pre-COVID, COVID, and Post-COVID regimes.
+\item \textbf{Persistent and Long-Range Shock Memory:} While mean returns exhibit no memory ($H=0.576$, Lo's $V_{10}=1.403$), volatility shocks exhibit strong persistence (half-life $20$--$28$ trading days) and covariance-stationary long memory ($|r_t|$ $H=0.811$, $V_{10}=2.534$, GPH $d=0.320$). Because $\gamma < 0$, negative shocks endure above $+5\%$ excess variance for $62$--$67$ trading days after a $-2\sigma$ shock compared with $0$ days for $+2\sigma$.
+\end{enumerate}
+
+\subsection{Recommendations and Practical Implications}
+\begin{itemize}
+\item \textbf{For Risk \& Margin Management (VaR / Expected Shortfall):} Symmetric GARCH(1,1) systematically underestimates post-sell-off risk ($+31.1\%$ vs.\ $+48.8\%$ day-1 variance jump for $-2\sigma$) and overestimates risk following sharp rallies ($+31.1\%$ vs.\ $+0.75\%$). Risk desks should employ asymmetric Student-$t$ EGARCH models rather than symmetric Gaussian baselines when calibrating dynamic VaR and stress buffers.
+\item \textbf{For Portfolio \& Liquidity Horizon Planning:} Because negative shocks carry multi-month effective memory ($62$--$77$ trading days above $+5\%$ excess variance for $-2\sigma$ to $-3\sigma$ shocks) and empirical volatility follows slow hyperbolic decay ($d \approx 0.32$), institutional de-risking or volatility-targeting rules should incorporate multi-month memory rather than assuming rapid mean reversion within a few sessions.
+\item \textbf{For Academic Research:} Future extensions on Indian equities should combine directional asymmetry with fractional long memory (FIEGARCH/HYGARCH) and high-frequency intraday realized volatility estimators to resolve the residual lag-10 dependence observed under single-lag EGARCH.
+\end{itemize}
+
+\section*{Acknowledgment}
+The authors gratefully acknowledge course faculty Prof.\ M.\ Mallikarjun, Institute of Management, Nirma University, for guidance and feedback on the Empirical Finance / Econometrics group research assignment. Full interactive visualizations and reproducible code are hosted in the companion \textit{Volatility Lab} platform.
+
+\begin{thebibliography}{14}
+\bibitem{engle1982} R.~F. Engle, ``Autoregressive conditional heteroscedasticity with estimates of the variance of United Kingdom inflation,'' \textit{Econometrica}, vol.~50, no.~4, pp.~987--1007, 1982.
+\bibitem{bollerslev1986} T.~Bollerslev, ``Generalized autoregressive conditional heteroskedasticity,'' \textit{Journal of Econometrics}, vol.~31, no.~3, pp.~307--327, 1986.
+\bibitem{nelson1991} D.~B. Nelson, ``Conditional heteroskedasticity in asset returns: A new approach,'' \textit{Econometrica}, vol.~59, no.~2, pp.~347--370, 1991.
+\bibitem{black1976} F.~Black, ``Studies of stock price volatility changes,'' in \textit{Proc.\ Business and Economics Statistics Section, American Statistical Association}, pp.~177--181, 1976.
+\bibitem{christie1982} A.~A. Christie, ``The stochastic behavior of common stock variances: Value, leverage and interest rate effects,'' \textit{Journal of Financial Economics}, vol.~10, no.~4, pp.~407--432, 1982.
+\bibitem{campbell1992} J.~Y. Campbell and L.~Hentschel, ``No news is good news: An asymmetric model of changing volatility in stock returns,'' \textit{Journal of Financial Economics}, vol.~31, no.~3, pp.~281--318, 1992.
+\bibitem{french1987} K.~R. French, G.~W. Schwert, and R.~F. Stambaugh, ``Expected stock returns and volatility,'' \textit{Journal of Financial Economics}, vol.~19, no.~1, pp.~3--29, 1987.
+\bibitem{karmakar2007} M.~Karmakar, ``Asymmetric volatility and risk-return relationship in the Indian stock market,'' \textit{South Asia Economic Journal}, vol.~8, no.~1, pp.~99--116, 2007.
+\bibitem{ding1993} Z.~Ding, C.~W.~J. Granger, and R.~F. Engle, ``A long memory property of stock market returns and a new model,'' \textit{Journal of Empirical Finance}, vol.~1, no.~1, pp.~83--106, 1993.
+\bibitem{baillie1996} R.~T. Baillie, T.~Bollerslev, and H.~O. Mikkelsen, ``Fractionally integrated generalized autoregressive conditional heteroskedasticity,'' \textit{Journal of Econometrics}, vol.~74, no.~1, pp.~3--30, 1996.
+\bibitem{hurst1951} H.~E. Hurst, ``Long-term storage capacity of reservoirs,'' \textit{Transactions of the American Society of Civil Engineers}, vol.~116, pp.~770--799, 1951.
+\bibitem{lo1991} A.~W. Lo, ``Long-term memory in stock market prices,'' \textit{Econometrica}, vol.~59, no.~5, pp.~1279--1313, 1991.
+\bibitem{geweke1983} J.~Geweke and S.~Porter-Hudak, ``The estimation and application of long memory time series models,'' \textit{Journal of Time Series Analysis}, vol.~4, no.~4, pp.~221--238, 1983.
+\bibitem{patton2011} A.~J. Patton, ``Volatility forecast comparison using imperfect volatility proxies,'' \textit{Journal of Econometrics}, vol.~160, no.~1, pp.~246--256, 2011.
+\bibitem{diebold1995} F.~X. Diebold and R.~S. Mariano, ``Comparing predictive accuracy,'' \textit{Journal of Business \& Economic Statistics}, vol.~13, no.~3, pp.~253--263, 1995.
+\bibitem{parkinson1980} M.~Parkinson, ``The extreme value method for estimating the variance of the rate of return,'' \textit{Journal of Business}, vol.~53, no.~1, pp.~61--65, 1980.
+\end{thebibliography}
+
+\end{document}

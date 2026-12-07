@@ -4,12 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import { ReactNode, useEffect, useState } from "react";
-import { Activity, BarChart3, BookOpen, Boxes, Database, FlaskConical, Gauge, GitCompare, Home, LineChart, Menu, Scale, ShieldCheck, Sparkles, Waves, X } from "lucide-react";
+import { Activity, BarChart3, BookOpen, Boxes, Database, FlaskConical, Gauge, GitCompare, History, Home, LineChart, Menu, Scale, ShieldCheck, Sparkles, Waves, X } from "lucide-react";
 
 const BgScene = dynamic(() => import("./BgScene"), { ssr: false });
 export const PAGES = [
   ["/", "Home", Home], ["/market", "Market overview", LineChart], ["/data", "Data explorer", Database], ["/statistics", "Descriptive stats", BarChart3],
-  ["/stationarity", "Stationarity & ARCH", Waves], ["/garch", "GARCH lab", Gauge], ["/egarch", "EGARCH lab", FlaskConical], ["/studio", "Analysis studio 3D", Boxes],
+  ["/stationarity", "Stationarity & ARCH", Waves], ["/garch", "GARCH lab", Gauge], ["/egarch", "EGARCH lab", FlaskConical], ["/memory", "Shock memory", History], ["/studio", "Analysis studio 3D", Boxes],
   ["/robustness", "COVID & robustness", ShieldCheck], ["/comparison", "Model comparison", GitCompare], ["/findings", "Findings", Scale], ["/methodology", "Methodology", BookOpen],
 ] as const;
 

@@ -498,6 +498,263 @@ def rolling_gamma(ret: pd.Series, window=504, step=21) -> list:
     return out
 
 
+def _hurst_rs(x: np.ndarray, min_block: int = 16) -> dict:
+    """Classical R/S Hurst exponent across dyadic sub-block lengths n = 16, 32, ... <= N/2."""
+    n_total = x.size
+    sizes, rs_means = [], []
+    n = min_block
+    while n <= n_total // 2:
+        k_blocks = n_total // n
+        vals = []
+        for b in range(k_blocks):
+            seg = x[b * n:(b + 1) * n]
+            dev = np.cumsum(seg - seg.mean())
+            rng = float(dev.max() - dev.min())
+            sd = float(seg.std(ddof=0))
+            if sd > 1e-12:
+                vals.append(rng / sd)
+        if vals:
+            sizes.append(n)
+            rs_means.append(float(np.mean(vals)))
+        n *= 2
+    if len(sizes) < 2:
+        return {"hurst": None, "n_scales": len(sizes), "scales": []}
+    lx, ly = np.log(sizes), np.log(rs_means)
+    slope, intercept = np.polyfit(lx, ly, 1)
+    return {
+        "hurst": float(slope),
+        "n_scales": len(sizes),
+        "scales": [{"block": int(s), "rs": float(v)} for s, v in zip(sizes, rs_means)],
+    }
+
+
+def _lo_modified_rs(x: np.ndarray, q: int) -> dict:
+    """Lo (1991) modified R/S statistic V_q using Bartlett HAC long-run variance of order q."""
+    T = x.size
+    xm = x - x.mean()
+    dev = np.cumsum(xm)
+    rng = float(dev.max() - dev.min())
+    gamma0 = float(xm @ xm) / T
+    lrv = gamma0
+    for j in range(1, q + 1):
+        gj = float(xm[j:] @ xm[:-j]) / T
+        lrv += 2.0 * (1.0 - j / (q + 1.0)) * gj
+    lrv = max(lrv, 1e-16)
+    vq = rng / (math.sqrt(lrv) * math.sqrt(T))
+    # Lo (1991) Table II Brownian-bridge range critical values:
+    # 5% upper-tail = 1.747, 1% upper-tail = 2.098; two-sided 5% = [0.809, 1.862]
+    return {
+        "q": int(q),
+        "v_stat": float(vq),
+        "reject_short_memory_5pct_upper": bool(vq > 1.747),
+        "reject_short_memory_1pct_upper": bool(vq > 2.098),
+        "outside_two_sided_5pct": bool(vq < 0.809 or vq > 1.862),
+    }
+
+
+def _gph_d(x: np.ndarray, power: float = 0.5) -> dict:
+    """Geweke & Porter-Hudak (1983) log-periodogram estimator of fractional differencing order d."""
+    T = x.size
+    xm = x - x.mean()
+    m = max(10, int(T ** power))
+    fft_vals = np.fft.rfft(xm)
+    periodogram = (np.abs(fft_vals) ** 2) / (2.0 * math.pi * T)
+    j = np.arange(1, m + 1)
+    lam = 2.0 * math.pi * j / T
+    y_reg = np.log(np.maximum(periodogram[1:m + 1], 1e-18))
+    x_reg = -2.0 * np.log(2.0 * np.sin(lam / 2.0))
+    X = np.column_stack([np.ones(m), x_reg])
+    beta = np.linalg.lstsq(X, y_reg, rcond=None)[0]
+    d_hat = float(beta[1])
+    se_asymp = math.pi / math.sqrt(24.0 * m)
+    resid = y_reg - X @ beta
+    s2_ols = float((resid @ resid) / max(1, m - 2))
+    se_ols = float(math.sqrt(s2_ols / np.sum((x_reg - x_reg.mean()) ** 2)))
+    t_stat = d_hat / se_asymp
+    p_val = float(2.0 * (1.0 - stats.norm.cdf(abs(t_stat))))
+    return {
+        "power": float(power),
+        "m_freqs": int(m),
+        "d": d_hat,
+        "se_asymp": float(se_asymp),
+        "se_ols": se_ols,
+        "t_asymp": float(t_stat),
+        "p_value": p_val,
+        "significant_5pct": bool(p_val < 0.05),
+        "stationary_long_memory": bool(0.0 < d_hat < 0.5 and p_val < 0.05),
+    }
+
+
+def _decay_horizons(pers: float) -> dict:
+    if not (0.0 < pers < 1.0):
+        return {"persistence": float(pers), "half_life": None, "decay_90": None, "decay_95": None, "decay_99": None, "cum_multiplier": None}
+    lp = math.log(pers)
+    return {
+        "persistence": float(pers),
+        "half_life": float(math.log(0.5) / lp),
+        "decay_90": float(math.log(0.10) / lp),
+        "decay_95": float(math.log(0.05) / lp),
+        "decay_99": float(math.log(0.01) / lp),
+        "cum_multiplier": float(1.0 / (1.0 - pers)),
+    }
+
+
+def shock_memory(ret: pd.Series, models: dict, rolling_gamma_list: list) -> dict:
+    """Comprehensive empirical and model-implied analysis of volatility shock memory."""
+    r = ret.dropna().values
+    rm = r - r.mean()
+    n = r.size
+    ci95 = 1.96 / math.sqrt(n)
+    max_lag = 60
+
+    proxies = {
+        "returns": ("Daily log returns r(t)", r),
+        "abs_returns": ("Absolute returns |r(t)|", np.abs(rm)),
+        "squared_returns": ("Squared demeaned returns (r(t)−μ)²", rm ** 2),
+    }
+    acf_lags = list(range(1, max_lag + 1))
+    acf_decay = {"lags": acf_lags, "ci95": float(ci95), "series": {}}
+    long_lb = {}
+    hurst_lo = {}
+
+    for key, (label, arr) in proxies.items():
+        ac = acf(arr, nlags=max_lag, fft=True)[1:]
+        lb = acorr_ljungbox(arr, lags=[10, 20, 40, 60], return_df=True)
+        acf_decay["series"][key] = {
+            "label": label,
+            "acf": [float(v) for v in ac],
+            "sig_lags_over_60": int(np.sum(np.abs(ac) > ci95)),
+            "lag1": float(ac[0]),
+            "lag10": float(ac[9]),
+            "lag20": float(ac[19]),
+            "lag40": float(ac[39]),
+            "lag60": float(ac[59]),
+        }
+        long_lb[key] = [
+            {"lags": int(L), "q_stat": float(lb.loc[L, "lb_stat"]), "p_value": float(lb.loc[L, "lb_pvalue"])}
+            for L in (10, 20, 40, 60)
+        ]
+        # Andrews (1991) automatic lag q* based on AR(1) rho_1
+        rho1 = float(np.clip(ac[0], -0.95, 0.95))
+        q_star = max(1, int(round(((1.1447) * (((4.0 * (rho1 ** 2)) / (((1.0 - rho1) ** 2) * ((1.0 + rho1) ** 2))) * n) ** (1.0 / 3.0)))))
+        q_star = min(q_star, 60)
+        hurst_lo[key] = {
+            "label": label,
+            "hurst_rs": _hurst_rs(arr),
+            "lo_rs": [_lo_modified_rs(arr, q) for q in (5, 10, 20)] + [_lo_modified_rs(arr, q_star)],
+            "lo_andrews_q": int(q_star),
+        }
+
+    log_sq = np.log((rm ** 2) + 1e-8)
+    gph = {
+        "abs_returns": {"label": "Absolute returns |r(t)|", "m05": _gph_d(np.abs(rm), 0.5), "m06": _gph_d(np.abs(rm), 0.6)},
+        "squared_returns": {"label": "Squared returns (r(t)−μ)²", "m05": _gph_d(rm ** 2, 0.5), "m06": _gph_d(rm ** 2, 0.6)},
+        "log_sq_returns": {"label": "Log squared returns ln(ε²)", "m05": _gph_d(log_sq, 0.5), "m06": _gph_d(log_sq, 0.6)},
+    }
+
+    # Model-implied memory across periods & distributions
+    model_memory = []
+    for pkey in ("pre", "covid", "post", "full"):
+        per = models[pkey]
+        for mkey in ("GARCH_normal", "EGARCH_normal", "GARCH_t", "EGARCH_t"):
+            m = per["models"].get(mkey)
+            if not m or "error" in m:
+                continue
+            P = _pm(m)
+            dh = _decay_horizons(m["persistence"])
+            model_memory.append({
+                "period_key": pkey,
+                "period": per["label"],
+                "model": mkey,
+                "kind": m["kind"],
+                "dist": m["dist"],
+                "alpha": P.get("alpha[1]"),
+                "beta": P.get("beta[1]"),
+                "gamma": P.get("gamma[1]"),
+                "near_unit_root": m.get("near_unit_root", False),
+                **dh,
+            })
+
+    # Asymmetric shock memory duration: how long +/-k sd shocks keep variance > +10% / +5% / +1% of steady state
+    full = models["full"]["models"]
+    asymmetric_duration = []
+    horizon_mem = 120
+    for dist in ("normal", "t"):
+        gm, em = full.get(f"GARCH_{dist}"), full.get(f"EGARCH_{dist}")
+        if not gm or not em or "error" in gm or "error" in em:
+            continue
+        for k in (1.0, 2.0, 3.0):
+            sim = simulate_shock(gm, em, k, horizon=horizon_mem)
+            ep_pct = np.array(sim["egarch"]["positive"]["pct_change_variance"])
+            en_pct = np.array(sim["egarch"]["negative"]["pct_change_variance"])
+            g_pct = np.array(sim["garch"]["positive"]["pct_change_variance"])
+            ebase = sim["reference"]["egarch_baseline_variance"]
+            ep_ex = np.maximum(0.0, np.array(sim["egarch"]["positive"]["variance"]) - ebase)
+            en_ex = np.maximum(0.0, np.array(sim["egarch"]["negative"]["variance"]) - ebase)
+            cum_pos = float(np.sum(ep_ex[:60]))
+            cum_neg = float(np.sum(en_ex[:60]))
+            asymmetric_duration.append({
+                "dist": dist,
+                "k": float(k),
+                "day1_garch_pct": float(g_pct[0]),
+                "day1_egarch_pos_pct": float(ep_pct[0]),
+                "day1_egarch_neg_pct": float(en_pct[0]),
+                "garch_days_above_10pct": int(np.sum(g_pct > 10.0)),
+                "egarch_pos_days_above_10pct": int(np.sum(ep_pct > 10.0)),
+                "egarch_neg_days_above_10pct": int(np.sum(en_pct > 10.0)),
+                "garch_days_above_5pct": int(np.sum(g_pct > 5.0)),
+                "egarch_pos_days_above_5pct": int(np.sum(ep_pct > 5.0)),
+                "egarch_neg_days_above_5pct": int(np.sum(en_pct > 5.0)),
+                "garch_days_above_1pct": int(np.sum(g_pct > 1.0)),
+                "egarch_pos_days_above_1pct": int(np.sum(ep_pct > 1.0)),
+                "egarch_neg_days_above_1pct": int(np.sum(en_pct > 1.0)),
+                "cum_excess_var_60d_pos": cum_pos,
+                "cum_excess_var_60d_neg": cum_neg,
+                "cum_excess_ratio_neg_over_pos": float(cum_neg / cum_pos) if cum_pos > 1e-12 else None,
+            })
+
+    # 120-day decay curve for +/-2 sd (normal) so UI charts show exact empirical vs GARCH vs EGARCH memory
+    sim2 = simulate_shock(full["GARCH_normal"], full["EGARCH_normal"], 2.0, horizon=horizon_mem)
+    impulse_decay_2sd = [
+        {
+            "day": h + 1,
+            "garch_pct": float(sim2["garch"]["positive"]["pct_change_variance"][h]),
+            "egarch_pos_pct": float(sim2["egarch"]["positive"]["pct_change_variance"][h]),
+            "egarch_neg_pct": float(sim2["egarch"]["negative"]["pct_change_variance"][h]),
+        }
+        for h in range(horizon_mem)
+    ]
+
+    # Rolling EGARCH half-life from 504-day rolling windows
+    rolling_memory = []
+    for item in rolling_gamma_list:
+        b = item.get("beta")
+        hl = float(math.log(0.5) / math.log(b)) if (b is not None and 0.0 < b < 1.0) else None
+        rolling_memory.append({
+            "date": item["date"],
+            "beta": b,
+            "half_life_days": hl,
+            "gamma": item.get("gamma"),
+            "converged": item.get("converged", False),
+        })
+
+    return {
+        "acf_decay": acf_decay,
+        "ljung_box_long": long_lb,
+        "hurst_and_lo_rs": hurst_lo,
+        "gph_fractional_d": gph,
+        "model_memory": model_memory,
+        "asymmetric_duration": asymmetric_duration,
+        "impulse_decay_2sd": impulse_decay_2sd,
+        "rolling_memory": rolling_memory,
+        "note": (
+            "Short-memory GARCH/EGARCH models impose exponential shock decay (phi^h), whereas empirical equity "
+            "volatility often displays slow, hyperbolic autocorrelation decay (long memory, 0 < d < 0.5, H > 0.5). "
+            "In EGARCH, negative shocks also endure longer above any fixed risk threshold because gamma < 0 amplifies the day-1 jump."
+        ),
+    }
+
+
 def nic_surface(garch: dict, egarch: dict) -> dict:
     """Next-day variance as a function of the standardised shock z and the prior volatility state m = sigma(t-1)/sigma_bar."""
     g, e = _pm(garch), _pm(egarch)
@@ -541,6 +798,8 @@ def run_all(raw: pd.DataFrame, progress=lambda m: None) -> dict:
 
     progress("Rolling-window EGARCH gamma")
     rg = rolling_gamma(ret)
+    progress("Shock memory & long-range persistence diagnostics")
+    sm = shock_memory(ret, models, rg)
     progress("Assembling results")
     nic = news_impact(g_n, e_n)
     default_sim = simulate_shock(g_n, e_n, 2.0)
@@ -553,7 +812,7 @@ def run_all(raw: pd.DataFrame, progress=lambda m: None) -> dict:
         comparison.append({"model": key, "loglik": m["loglik"], "aic": m["aic"], "bic": m["bic"], "k_params": len(m["params"]), "converged": m["converged"],
                            "lb_z_10_p": d["ljung_box_z"][0]["p_value"], "lb_z2_10_p": d["ljung_box_z2"][0]["p_value"], "arch_lm_z_p": d["arch_lm_z"]["p_value"]})
     # likelihood-ratio test: GARCH(1,1) is NOT nested in EGARCH in general, so we do not run an LR test; we say so.
-    findings = build_findings(desc, adf, lm, models, comparison, fc)
+    findings = build_findings(desc, adf, lm, models, comparison, fc, sm)
 
     series = pd.DataFrame({
         "date": s.index.strftime("%Y-%m-%d"), "close": s["Close"].values, "open": s["Open"].values, "high": s["High"].values, "low": s["Low"].values,
@@ -578,7 +837,7 @@ def run_all(raw: pd.DataFrame, progress=lambda m: None) -> dict:
                               "reproducibility": "deterministic optimiser, no random numbers used in estimation"}},
         "quality": quality, "descriptive": desc, "descriptive_by_period": {k: describe(ret.loc[v[1]:v[2]]) for k, v in PERIODS.items()},
         "adf": adf, "arch_lm": lm, "acf": acf_block(r), "histogram": histogram(r), "models": models, "gamma_diff_tests": gamma_difference_tests(models),
-        "news_impact": nic, "comparison": comparison, "forecast": fc, "default_simulation": default_sim, "rolling_gamma": rg, "nic_surface": nic_surface(g_n, e_n), "findings": findings, "terrain": terrain,
+        "news_impact": nic, "comparison": comparison, "forecast": fc, "default_simulation": default_sim, "rolling_gamma": rg, "shock_memory": sm, "nic_surface": nic_surface(g_n, e_n), "findings": findings, "terrain": terrain,
     }
     frames = {"clean": clean, "raw": raw, "series": series, "forecast": fc_df, "ret": ret, "full_models_cv": cvs, "sample": s}
     return results, frames
@@ -589,7 +848,7 @@ def _versions():
     return {"arch": arch.__version__, "statsmodels": statsmodels.__version__, "scipy": scipy.__version__, "pandas": pandas.__version__, "numpy": numpy.__version__}
 
 
-def build_findings(desc, adf, lm, models, comparison, fc) -> dict:
+def build_findings(desc, adf, lm, models, comparison, fc, sm=None) -> dict:
     full = models["full"]["models"]
     ge, gt = full["EGARCH_normal"].get("gamma_test"), full["EGARCH_t"].get("gamma_test")
     g = full["GARCH_normal"]
@@ -604,6 +863,14 @@ def build_findings(desc, adf, lm, models, comparison, fc) -> dict:
         paras.append(ge["interpretation"])
     if gt:
         paras.append(gt["interpretation"])
+    if sm:
+        abs_h = sm["hurst_and_lo_rs"]["abs_returns"]["hurst_rs"]["hurst"]
+        abs_d = sm["gph_fractional_d"]["abs_returns"]["m05"]
+        dur2 = next((x for x in sm["asymmetric_duration"] if x["dist"] == "normal" and abs(x["k"] - 2.0) < 1e-6), None)
+        mem_txt = f"Shock memory: |r(t)| Hurst H = {abs_h:.3f}, GPH fractional d = {abs_d['d']:.3f} (p = {abs_d['p_value']:.3g})"
+        if dur2:
+            mem_txt += f"; under EGARCH-normal, a -2 sd shock keeps variance >+5% above steady state for {dur2['egarch_neg_days_above_5pct']} trading days vs {dur2['egarch_pos_days_above_5pct']} days for +2 sd."
+        paras.append(mem_txt)
     decision = "INCONCLUSIVE"
     if ge:
         if ge["decision"] == "negative_significant" and ge["reject_h0_one_sided_5pct"]:

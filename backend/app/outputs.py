@@ -229,6 +229,44 @@ def build_excel(results: dict, frames: dict, path: Path):
         nic = pd.DataFrame(results["news_impact"])
         nic.to_excel(xw, sheet_name="Charts_Data", index=False, startrow=3, startcol=20)
         ws.write(2, 20, "News impact curves (variance, %^2)", title)
+        if "shock_memory" in results:
+            sm = results["shock_memory"]
+            mem_df = pd.DataFrame(sm["model_memory"])
+            put("Shock_Memory", mem_df, "Volatility persistence & shock memory across models and periods", "Half-life = ln(0.5)/ln(phi); 90%/95%/99% decay = trading days for excess shock to fade.")
+            ws_m = xw.sheets["Shock_Memory"]
+            r_start = len(mem_df) + 6
+            ws_m.write(r_start, 0, "Empirical long-memory tests: Hurst R/S, Lo (1991) modified R/S, and GPH (1983) d", title)
+            emp_rows = []
+            for k, v in sm["hurst_and_lo_rs"].items():
+                gph_m = sm["gph_fractional_d"].get(k, {}).get("m05", {})
+                lo10 = next((x for x in v["lo_rs"] if x["q"] == 10), {})
+                emp_rows.append({
+                    "Series": v["label"], "Hurst_H": v["hurst_rs"]["hurst"], "Lo_V10": lo10.get("v_stat"),
+                    "Lo_Reject_5pct_Upper": lo10.get("reject_short_memory_5pct_upper"),
+                    "GPH_d_m05": gph_m.get("d"), "GPH_p_m05": gph_m.get("p_value"),
+                    "ACF_Lag1": sm["acf_decay"]["series"][k]["lag1"], "ACF_Lag20": sm["acf_decay"]["series"][k]["lag20"],
+                    "ACF_Lag60": sm["acf_decay"]["series"][k]["lag60"], "Sig_Lags_of_60": sm["acf_decay"]["series"][k]["sig_lags_over_60"],
+                })
+            emp_df = pd.DataFrame(emp_rows)
+            def _cell(v):
+                if v is None:
+                    return None
+                if isinstance(v, str):
+                    return v
+                if isinstance(v, (bool, np.bool_)):
+                    return bool(v)
+                fv = float(v)
+                return None if (math.isnan(fv) or math.isinf(fv)) else fv
+
+            ws_m.write_row(r_start + 1, 0, list(emp_df.columns), hdr)
+            for idx_e, row_e in enumerate(emp_df.itertuples(index=False)):
+                ws_m.write_row(r_start + 2 + idx_e, 0, [_cell(v) for v in row_e])
+            r_asym = r_start + len(emp_df) + 5
+            ws_m.write(r_asym, 0, "Asymmetric shock duration (trading days variance stays >+10% / +5% / +1% above steady state)", title)
+            asym_df = pd.DataFrame(sm["asymmetric_duration"])
+            ws_m.write_row(r_asym + 1, 0, list(asym_df.columns), hdr)
+            for idx_a, row_a in enumerate(asym_df.itertuples(index=False)):
+                ws_m.write_row(r_asym + 2 + idx_a, 0, [_cell(v) for v in row_a])
 
 
 # --------------------------------------------------------------------------- report

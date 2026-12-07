@@ -86,6 +86,23 @@ function Scene({ kind, R, series }: { kind: string; R: any; series: any[] }) {
     return (<><Pillars items={items} /><Line points={[new THREE.Vector3(-6.6, ci, -1), new THREE.Vector3(6.6, ci, -1)]} color="#ffb454" dashed lineWidth={1.2} /><Line points={[new THREE.Vector3(-6.6, ci, 1), new THREE.Vector3(6.6, ci, 1)]} color="#ffb454" dashed lineWidth={1.2} />
       <T p={[-7, 1, -1]} t="ACF returns" c="#8fa8ff" /><T p={[-7, 2.2, 1]} t="ACF squared returns" c="#ff8aa0" /></>);
   }
+  if (kind === "memory") {
+    const sm = R.shock_memory;
+    const dec = sm?.impulse_decay_2sd ?? [];
+    const mx = Math.max(...dec.map((d: any) => Math.max(d.egarch_neg_pct, d.garch_pct, 1)), 1);
+    const ptsNeg = dec.map((d: any, i: number) => new THREE.Vector3((i / Math.max(1, dec.length - 1) - 0.5) * 12, Math.max(0.02, (d.egarch_neg_pct / mx) * 4.2), -0.6));
+    const ptsPos = dec.map((d: any, i: number) => new THREE.Vector3((i / Math.max(1, dec.length - 1) - 0.5) * 12, Math.max(0.02, (d.egarch_pos_pct / mx) * 4.2), 0.6));
+    const acAbs = (sm?.acf_decay?.series?.abs_returns?.acf ?? []).slice(0, 40);
+    const items = acAbs.map((v: number, i: number) => ({ x: (i / 39 - 0.5) * 12, z: 1.4, h: Math.max(0.05, Math.abs(v) * 12), w: 0.18, color: v > (sm?.acf_decay?.ci95 ?? 0.04) ? "#9b5cff" : "#4f6bff" }));
+    return (<>
+      {items.length > 0 && <Pillars items={items} />}
+      {ptsNeg.length > 1 && <Line points={ptsNeg} color="#ff5b7a" lineWidth={3.5} />}
+      {ptsPos.length > 1 && <Line points={ptsPos} color="#2fd18b" lineWidth={2.8} />}
+      <T p={[-4.5, 4.4, -0.6]} t="−2σ shock decay (red)" c="#ff8aa0" />
+      <T p={[3.5, 1.0, 0.6]} t="+2σ shock (green)" c="#7dffc4" />
+      <T p={[0, 3.6, 1.4]} t={`|r| ACF (H = ${sm?.hurst_and_lo_rs?.abs_returns?.hurst_rs?.hurst?.toFixed(2) ?? "—"})`} c="#c8b8ff" />
+    </>);
+  }
   if (kind === "egarch") {
     const N = R.news_impact, mx = Math.max(...N.map((n: any) => Math.max(n.garch_var, n.egarch_var))), mk = (k: string, zz: number) => N.map((n: any, i: number) => new THREE.Vector3((i / (N.length - 1) - 0.5) * 12, (n[k] / mx) * 4.2, zz));
     const at = (z: number) => N.reduce((b: any, n: any) => (Math.abs(n.z - z) < Math.abs(b.z - z) ? n : b)); const neg = at(-2), pos = at(2);
