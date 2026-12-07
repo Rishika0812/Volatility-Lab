@@ -5,6 +5,11 @@ const BACKEND = process.env.BACKEND_URL;
 export default {
   reactStrictMode: true,
   transpilePackages: ["three"],
+  experimental: {
+    outputFileTracingIncludes: {
+      "/api/**": ["./data/**"],
+    },
+  },
   async rewrites() {
     if (BACKEND) {
       return [{ source: "/api/:path*", destination: `${BACKEND}/api/:path*` }];
