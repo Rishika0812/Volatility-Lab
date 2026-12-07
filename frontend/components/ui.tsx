@@ -51,7 +51,7 @@ export function Gate({ children }: { children: (d: ReturnType<typeof useData>) =
     <div className="glass border-bear/50 p-8"><div className="flex items-center gap-2 text-lg text-bear"><AlertTriangle /> Could not load results</div>
       <p className="mt-2 text-sm text-silver/80">{d.error}</p>
       <p className="mt-3 text-sm text-silver/70">Start the FastAPI service (<code className="font-mono">cd backend &amp;&amp; uvicorn app.main:app --port 8000</code>) and make sure results exist
-        (<code className="font-mono">python run_pipeline.py</code> or upload a CSV on the Data Explorer page). No placeholder data is shown.</p>
+        (<code className="font-mono">python run_pipeline.py</code>). No placeholder data is shown.</p>
       <div className="mt-4"><Btn onClick={d.reload}>Retry</Btn></div></div>);
   return <>{children(d)}</>;
 }
