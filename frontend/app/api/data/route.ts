@@ -56,16 +56,33 @@ function parseCsv(text: string): ParsedCsv {
   return { columns, rows: dataRows };
 }
 
-function loadCsv(which: "raw" | "cleaned"): ParsedCsv {
+async function loadCsv(which: "raw" | "cleaned", reqUrl: string): Promise<ParsedCsv> {
   const key = which === "raw" ? "raw_data.csv" : "cleaned_data.csv";
   const cached = csvCache.get(key);
   if (cached) return cached;
 
-  const filePath =
+  const candidates =
     which === "raw"
-      ? path.join(process.cwd(), "data", "raw_data.csv")
-      : path.join(process.cwd(), "data", "cleaned_data.csv");
-  const parsed = parseCsv(fs.readFileSync(filePath, "utf-8"));
+      ? [
+          path.join(process.cwd(), "data", "raw_data.csv"),
+          path.join(process.cwd(), "public", "data", "raw_data.csv"),
+          path.join(process.cwd(), "frontend", "data", "raw_data.csv"),
+        ]
+      : [
+          path.join(process.cwd(), "data", "cleaned_data.csv"),
+          path.join(process.cwd(), "public", "data", "cleaned_data.csv"),
+          path.join(process.cwd(), "frontend", "data", "cleaned_data.csv"),
+        ];
+  const filePath = candidates.find((p) => fs.existsSync(p));
+  let text: string | null = filePath ? fs.readFileSync(filePath, "utf-8") : null;
+  if (!text) {
+    const res = await fetch(new URL(`/data/${key}`, reqUrl));
+    if (res.ok) text = await res.text();
+  }
+  if (!text) {
+    throw new Error(`Dataset file ${key} not found`);
+  }
+  const parsed = parseCsv(text);
   csvCache.set(key, parsed);
   return parsed;
 }
@@ -85,7 +102,7 @@ export async function GET(req: NextRequest) {
   const rawLimit = Number.parseInt(sp.get("limit") ?? "50", 10) || 50;
   const limit = Math.max(1, Math.min(rawLimit, 500));
 
-  const { columns, rows } = loadCsv(which === "raw" ? "raw" : "cleaned");
+  const { columns, rows } = await loadCsv(which === "raw" ? "raw" : "cleaned", req.url);
   const idxSample = columns.indexOf("InPrimarySample");
   const idxDate = columns.indexOf("Date");
   const idxFlags = columns.indexOf("Flags");

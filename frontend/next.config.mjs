@@ -7,7 +7,9 @@ export default {
   transpilePackages: ["three"],
   experimental: {
     outputFileTracingIncludes: {
-      "/api/**": ["./data/**"],
+      "/api/**/*": ["./data/**/*", "./public/data/**/*"],
+      "/api/data": ["./data/**/*", "./public/data/**/*"],
+      "/api/export/[kind]": ["./data/**/*", "./public/data/**/*"],
     },
   },
   async rewrites() {
